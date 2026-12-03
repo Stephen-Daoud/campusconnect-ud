@@ -2,23 +2,14 @@ from dataclasses import dataclass
 from drafter import *
 
 
-# Site details required by the project (shown on the site's About page).
-set_website_title("Campus Connect")
+# Information for the website's About page.
 set_site_information(
     author="Stephen Daoud",
-    description=("Campus Connect helps students see when friends are free "
-                 "and plan activities."),
-    sources=["Drafter documentation: https://drafter-edu.github.io/drafter/",
-             "AI help from ChatGPT (conversations are in this repository)"],
+    description="Campus Connect helps students see when friends are free and plan activities.",
+    sources="Drafter documentation: https://drafter-edu.github.io/drafter/; ChatGPT assistance with code and updates.",
     planning="Pages: Home, Calendar, Friends, Suggest Activity, and Inbox.",
     links=[]
 )
-# Release settings from Drafter's GitHub Pages guide.
-hide_debug_information()
-set_website_framed(False)
-
-# add_website_css adds CSS styling rules (colors, spacing, the scrolling
-# calendar grid). CSS was not covered in class; it only changes the look.
 add_website_css("""
 body { background: #f3f6fb; color: #172b45; font-family: Arial, sans-serif; }
 h1, h2, h3 { color: #123d70; }
@@ -28,7 +19,8 @@ button { border-radius: 8px; cursor: pointer; padding: 9px 13px; }
             margin-bottom: 24px; }
 .site-nav a { color: white; font-weight: bold; text-decoration: none; }
 .site-nav a:hover { color: #ffd166; }
-.brand { color: #ffd166; font-size: 22px; font-weight: bold; margin-right: 12px; }
+.site-nav a.active-page, .site-nav a.active-page:hover { color: #123d70 !important; background: #ffd166; padding: 8px 12px; border-radius: 8px; }
+.brand { color: white; font-size: 22px; font-weight: bold; margin-right: 12px; }
 .panel, .hero, .invite-card { background: white; border: 1px solid #dce4ed;
             padding: 19px; border-radius: 12px; margin: 12px 0;
             box-shadow: 0 3px 12px #123d7010; }
@@ -105,12 +97,20 @@ button { border-radius: 8px; cursor: pointer; padding: 9px 13px; }
 
 
 # Sample students and available time choices.
-STUDENTS = ["Alex", "Sam", "Jordan"]
-DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-TIMES = ["8 AM", "9 AM", "10 AM", "11 AM", "12 PM",
-         "1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM",
-         "7 PM", "8 PM", "9 PM", "10 PM"]
-ACTIVITIES = ["Coffee", "Study", "Gym", "Food"]
+def students() -> list[str]:
+    """Return the available students choices."""
+    return ["Alex", "Sam", "Jordan"]
+def days() -> list[str]:
+    """Return the available days choices."""
+    return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+def times() -> list[str]:
+    """Return the available times choices."""
+    return ["8 AM", "9 AM", "10 AM", "11 AM", "12 PM",
+             "1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM",
+             "7 PM", "8 PM", "9 PM", "10 PM"]
+def activities() -> list[str]:
+    """Return the available activities choices."""
+    return ["Coffee", "Study", "Gym", "Food"]
 
 
 @dataclass
@@ -158,21 +158,26 @@ class State:
     invitations: list[ActivityInvitation]
 
 
-def menu() -> list:
+def menu(active_page: str) -> list:
     """Make the blue navigation bar with links to the five pages.
 
-    Parameters: None.
+    Parameters: active_page is the route name of the page being shown.
     Returns: A list containing the navigation bar for a Drafter page.
     Changes: Nothing in State. This only builds page content.
     """
     return [
         Div(
             Span("CC", classes="brand"),
-            Link("Home", "navigate", [Argument("destination", "index")]),
-            Link("Calendar", "navigate", [Argument("destination", "calendar")]),
-            Link("Friends", "navigate", [Argument("destination", "friends")]),
-            Link("Suggest Activity", "navigate", [Argument("destination", "suggest")]),
-            Link("Inbox", "navigate", [Argument("destination", "inbox")]),
+            Link("Home", "navigate", [Argument("destination", "index")],
+                 classes="active-page" if active_page == "index" else "nav-link"),
+            Link("Calendar", "navigate", [Argument("destination", "calendar")],
+                 classes="active-page" if active_page == "calendar" else "nav-link"),
+            Link("Friends", "navigate", [Argument("destination", "friends")],
+                 classes="active-page" if active_page == "friends" else "nav-link"),
+            Link("Suggest Activity", "navigate", [Argument("destination", "suggest")],
+                 classes="active-page" if active_page == "suggest" else "nav-link"),
+            Link("Inbox", "navigate", [Argument("destination", "inbox")],
+                 classes="active-page" if active_page == "inbox" else "nav-link"),
             classes="site-nav"
         ),
     ]
@@ -220,10 +225,10 @@ def index(state: State) -> Page:
                 invitation.receiver == state.session) and invitation.status == "Accepted":
             accepted = accepted + 1
 
-    return Page(state, menu() + [
+    return Page(state, menu("index") + [
         Div(
             Header("Welcome to Campus Connect!"),
-            "Plan coffee, study sessions, gym visits, and meals with friends.\n",
+            "Use this dashboard to switch sample accounts and see your free times and invitations.\n",
             "Currently signed in as: " + state.session,
             classes="hero"
         ),
@@ -237,7 +242,7 @@ def index(state: State) -> Page:
         Div(
             Header("Switch student", 2),
             "Choose a sample account: ",
-            SelectBox("student", STUDENTS, state.session),
+            SelectBox("student", students(), state.session),
             Button("Sign In", "sign_in"),
             classes="panel"
         ),
@@ -276,13 +281,13 @@ def calendar(state: State) -> Page:
         toggle_availability to add or remove that time.
     """
     cells = [Div("Time", classes="calendar-corner")]
-    for day in DAYS:
+    for day in days():
         cells.append(Div(day, classes="calendar-day"))
 
     saved = state.available_slots[state.session]
-    for time in TIMES:
+    for time in times():
         cells.append(Div(time, classes="calendar-time"))
-        for day in DAYS:
+        for day in days():
             slot = day + " at " + time
             if slot in saved:
                 label = "Free ✓"
@@ -294,10 +299,9 @@ def calendar(state: State) -> Page:
                                 [Argument("day", day), Argument("time", time)],
                                 classes=style))
 
-    # *cells "unpacks" the list, passing each cell to Div as its own argument.
-    return Page(state, menu() + [
+    return Page(state, menu("calendar") + [
         Header("Weekly Calendar"),
-        "Click any time to mark yourself free. Click a green time to remove it.\n",
+        "Manage your weekly availability. Click any time to mark yourself free, or click a green time to remove it.\n",
         "Showing " + state.session + "'s schedule.\n",
         Div(Div(*cells, classes="calendar-grid"),
             classes="table-wrap calendar-scroll panel"),
@@ -319,7 +323,7 @@ def toggle_availability(state: State, day: str, time: str) -> Page:
         selected_day and the signed-in student's free times. Invalid days
         or times do not change anything.
     """
-    if day not in DAYS or time not in TIMES:
+    if day not in days() or time not in times():
         return calendar(state)
     slot = day + " at " + time
     if slot in state.available_slots[state.session]:
@@ -379,7 +383,7 @@ def friends(state: State, friend: str = "") -> Page:
     Changes: Nothing in State. Comparing schedules only reads the lists.
     """
     others = []
-    for student in STUDENTS:
+    for student in students():
         if student != state.session:
             others.append(student)
 
@@ -389,13 +393,13 @@ def friends(state: State, friend: str = "") -> Page:
     mine = state.available_slots[state.session]
     theirs = state.available_slots[friend]
     cells = [Div("Time", classes="calendar-corner")]
-    for day in DAYS:
+    for day in days():
         cells.append(Div(day, classes="calendar-day"))
     shared = []
 
-    for time in TIMES:
+    for time in times():
         cells.append(Div(time, classes="calendar-time"))
-        for day in DAYS:
+        for day in days():
             slot = day + " at " + time
             if slot in mine and slot in theirs:
                 cells.append(Div("Both free ✓", classes="both-free"))
@@ -409,6 +413,7 @@ def friends(state: State, friend: str = "") -> Page:
 
     lines = [
         Header("Friends & Availability"),
+        "Compare your schedule with a friend to find times when you are both free.\n",
         "Signed in as " + state.session + ". Choose a friend to compare schedules.\n",
         Div(
             "Compare with: ",
@@ -426,7 +431,6 @@ def friends(state: State, friend: str = "") -> Page:
         lines.append("No matching free times yet. Add availability to your calendars first.")
     else:
         for slot in shared:
-            # split gives two pieces, stored in day and time at the same time.
             day, time = slot.split(" at ")
             lines.append(Div(
                 "BOTH FREE: " + slot + "  ",
@@ -438,7 +442,7 @@ def friends(state: State, friend: str = "") -> Page:
                 classes="invite-card"
             ))
 
-    return Page(state, menu() + lines)
+    return Page(state, menu("friends") + lines)
 
 
 @route
@@ -468,29 +472,29 @@ def suggest(state: State, friend: str = "", day: str = "", time: str = "") -> Pa
     Changes: Nothing in State. Sending happens in send_suggestion.
     """
     other_students = []
-    for student in STUDENTS:
+    for student in students():
         if student != state.session:
             other_students.append(student)
 
     if friend not in other_students:
         friend = other_students[0]
-    if day not in DAYS:
+    if day not in days():
         day = state.selected_day
-    if time not in TIMES:
-        time = TIMES[0]
+    if time not in times():
+        time = times()[0]
 
-    return Page(state, menu() + [
+    return Page(state, menu("suggest") + [
         Header("Suggest Activity"),
-        "Pick a friend and activity. Invitations can be sent when you are both free.\n",
+        "Invite a friend to an activity at a time when you are both free.\n",
         Div(
             "Friend:",
             SelectBox("friend", other_students, friend),
             "\n Activity:",
-            SelectBox("activity", ACTIVITIES),
+            SelectBox("activity", activities()),
             "\n Day:",
-            SelectBox("day", DAYS, day),
+            SelectBox("day", days(), day),
             "\n Time:",
-            SelectBox("time", TIMES, time),
+            SelectBox("time", times(), time),
             "\n",
             Button("Send Invitation", "send_suggestion"),
             classes="panel"
@@ -517,7 +521,7 @@ def send_suggestion(state: State, friend: str, activity: str,
     """
     slot = day + " at " + time
 
-    if friend not in STUDENTS or friend == state.session:
+    if friend not in students() or friend == state.session:
         message = "Please choose a different student to invite."
     elif slot not in state.available_slots[state.session]:
         message = "You need to mark yourself free at that time first."
@@ -538,9 +542,10 @@ def send_suggestion(state: State, friend: str, activity: str,
                                                         activity, day, time))
             message = "Invitation sent to " + friend + " for " + activity + "!"
 
-    return Page(state, menu() + [
+    return Page(state, menu("suggest") + [
         Div(
             Header("Invitation Result"),
+            "Check whether your invitation was sent successfully.\n",
             message,
             "\n",
             Button("Try Another Activity", "suggest"),
@@ -562,13 +567,12 @@ def inbox(state: State) -> Page:
         respond_invitation when the student clicks one.
     """
     lines = [Header("Inbox"),
+             "View sent and received invitations, and accept or decline pending requests.\n",
              "Invitations for " + state.session + ".\n",
              Header("Received invitations", 2)]
     received = 0
 
     # This loop goes through a list of ActivityInvitation dataclass objects.
-    # enumerate gives each invitation's position (number) along with it,
-    # so the Accept/Decline buttons know which invitation to change.
     for number, invitation in enumerate(state.invitations):
         if invitation.receiver == state.session:
             received = received + 1
@@ -607,7 +611,7 @@ def inbox(state: State) -> Page:
     if sent == 0:
         lines.append("You have no sent invitations yet.\n")
 
-    return Page(state, menu() + lines)
+    return Page(state, menu("inbox") + lines)
 
 
 @route
@@ -643,25 +647,6 @@ def new_state() -> State:
     return State("Alex", "Monday", {"Alex": [], "Sam": [], "Jordan": []}, [])
 
 
-def find_grid(page: Page) -> Div:
-    """Find the scrolling calendar grid inside a Calendar or Friends Page.
-
-    Parameters:
-        page: A Page returned by calendar or friends.
-    Returns: The inner calendar-grid Div, or None if it is not found.
-    Changes: Nothing. This helper is only used by the tests.
-
-    getattr(block, "extra_settings", {}) safely reads a component's
-    settings (like its CSS classes), giving {} if it has none. This was
-    not covered in class; it lets the tests look inside page components.
-    """
-    for block in page.content:
-        settings = getattr(block, "extra_settings", {})
-        if settings.get("classes") == "table-wrap calendar-scroll panel":
-            return block.content[0]
-    return None
-
-
 def run_tests() -> None:
     """Run the simple tests that check whether Campus Connect works.
 
@@ -675,9 +660,9 @@ def run_tests() -> None:
     state = new_state()
 
     # The weekly calendar offers hourly choices from 8 AM through 10 PM.
-    assert_equal(TIMES[0], "8 AM")
-    assert_equal(TIMES[-1], "10 PM")
-    assert_equal(len(TIMES), 15)
+    assert_equal(times()[0], "8 AM")
+    assert_equal(times()[-1], "10 PM")
+    assert_equal(len(times()), 15)
     long_day = new_state()
     toggle_availability(long_day, "Monday", "8 AM")
     toggle_availability(long_day, "Sunday", "10 PM")
@@ -691,17 +676,43 @@ def run_tests() -> None:
     assert_has(suggest(state), "Suggest Activity")
     assert_has(inbox(state), "Inbox")
 
+    # Check the new page descriptions.
+    assert_has(index(state), "Use this dashboard to switch sample accounts")
+    assert_has(calendar(state), "Manage your weekly availability")
+    assert_has(friends(state), "Compare your schedule with a friend")
+    assert_has(suggest(state), "Invite a friend to an activity")
+    assert_has(inbox(state), "View sent and received invitations")
+
+    # Each page highlights only its own navigation link.
+    for destination, label in [("index", "Home"), ("calendar", "Calendar"),
+                               ("friends", "Friends"), ("suggest", "Suggest Activity"),
+                               ("inbox", "Inbox")]:
+        navigation = navigate(state, destination).content[0]
+        active_links = []
+        for link in navigation.content:
+            if getattr(link, "extra_settings", {}).get("classes") == "active-page":
+                active_links.append(link)
+        assert_equal(len(active_links), 1)
+        assert_equal(active_links[0].url, "navigate")
+        assert_has(Page(state, active_links), label)
+
     # The calendar grid includes the corner, all seven days, and 15 time rows.
-    calendar_grid = find_grid(calendar(state))
-    assert_equal(len(calendar_grid.content), 8 * (len(TIMES) + 1))
+    calendar_grid = None
+    for block in calendar(state).content:
+        if getattr(block, "extra_settings", {}).get("classes") == "table-wrap calendar-scroll panel":
+            calendar_grid = block.content[0]
+    assert_equal(len(calendar_grid.content), 8 * (len(times()) + 1))
     assert_equal(calendar_grid.content[0].content[0], "Time")
     assert_equal(calendar_grid.content[7].content[0], "Sunday")
     assert_equal(calendar_grid.content[-8].content[0], "10 PM")
     assert_equal(calendar_grid.content[-1].url, "toggle_availability")
 
     # Friends uses the same scrolling grid and the same pinned labels.
-    friends_grid = find_grid(friends(state))
-    assert_equal(len(friends_grid.content), 8 * (len(TIMES) + 1))
+    friends_grid = None
+    for block in friends(state).content:
+        if getattr(block, "extra_settings", {}).get("classes") == "table-wrap calendar-scroll panel":
+            friends_grid = block.content[0]
+    assert_equal(len(friends_grid.content), 8 * (len(times()) + 1))
     assert_equal(friends_grid.content[0].content[0], "Time")
     assert_equal(friends_grid.content[7].content[0], "Sunday")
     assert_equal(friends_grid.content[-8].content[0], "10 PM")
@@ -770,4 +781,8 @@ def run_tests() -> None:
 # Run the checks first, then open a clean website with empty schedules.
 if __name__ == "__main__":
     run_tests()
-    start_server(new_state())
+    # The site title loads at startup.
+    # Tests still run in Thonny, but the website has no debug panel/frame.
+    start_server(new_state(), site_title="Campus Connect",
+                 in_debug_mode=False,
+                 framed=False)
